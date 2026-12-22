@@ -97,13 +97,14 @@ dialog::backdrop{background:rgba(23,38,92,.6)}
 .edit .f3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
 .err{color:#b31f1f;font-weight:700}.err:empty{display:none}
 .pick button[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 3px #c98a00}
+.danger{background:#b31f1f;color:#fff}
 .sh h3{margin:10px 0 0;font-size:20px}
 </style>
 <dialog id="dlg" aria-label="Piggy bank"></dialog>
 
 <script>
 {
-const BUILD='2026-12-21-C', KEY='heathjr_v1';
+const BUILD='2026-12-21-D', KEY='heathjr_v1';
 const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -265,6 +266,7 @@ function grownSheet(){
  <div><label for="np">PIN (optional)</label><input id="np" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(S.set.pin||'')}"></div></div><p class="err" id="err" role="alert"></p><button class="go" data-a="setok">Save settings</button>
  <button data-a="fix">Fix a mistake</button>
  <h3>Share between devices</h3>${HOSTED?'<p class="small">This works once the app is on its own web address.</p>':`<p class="small" id="syncst">${esc(syncText())}</p><div><label for="sc">Family code</label><input id="sc" value="${esc(code)}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Same code on every device"></div><button data-a="sync">${code?'Change code':'Connect'}</button>${code?'<button class="link" data-a="unsync">Stop sharing on this device</button>':''}`}
+ <h3>Start over</h3><button data-a="reset">Reset…</button>
  <p class="small">Version ${BUILD}</p>`)}
 function jobSheet(id){const j=S.jobs[id]||{icon:'⭐',name:'',pay:50,times:1};
  sheet(id?'Edit job':'New job',`<div class="two" style="grid-template-columns:84px minmax(0,1fr)"><div><label for="ji">Picture</label><select id="ji">${[...new Set([j.icon,...ICONS])].map(i=>`<option ${i===j.icon?'selected':''}>${esc(i)}</option>`).join('')}</select></div><div><label for="jn">Job</label><input id="jn" maxlength="40" value="${esc(j.name)}"></div></div>
@@ -273,6 +275,9 @@ function jobSheet(id){const j=S.jobs[id]||{icon:'⭐',name:'',pay:50,times:1};
 function billSheet(id){const b=S.bills[id]||{name:'',amt:0};
  sheet(id?'Edit bill':'New bill',`<div><label for="bn">Bill</label><input id="bn" maxlength="40" value="${esc(b.name)}"></div><div><label for="ba">Costs each payday</label><input id="ba" inputmode="decimal" placeholder="$" value="${b.amt?(b.amt/100).toFixed(2):''}"></div>
  <p class="err" id="err" role="alert"></p><button class="go" data-a="billok" data-id="${esc(id)}">Save bill</button>${id?`<button class="link" data-a="billno" data-id="${esc(id)}">Remove bill</button>`:''}`)}
+const resetSheet=()=>sheet('Start over',`<p>${code?'This resets every device using your family code. ':''}You can’t undo a reset.</p>
+ <div class="edit"><b>Reset the money</b><p class="small">Sets the piggy bank to $0 and clears the history and this week’s coins. Keeps the jobs, bills, goal and PIN.</p><button class="danger" data-a="resetmoney">Reset the money</button></div>
+ <div class="edit"><b>Reset everything</b><p class="small">Also removes the bills, goal and PIN, and brings back the four starter jobs.</p><button class="danger" data-a="resetall">Reset everything</button></div>`);
 const fixSheet=()=>sheet('Fix a mistake',`<p>Remove anything that shouldn’t be here.</p><p class="err" id="err" role="alert"></p><div>${log().reverse().map(e=>row(e,true)).join('')||'Nothing here yet.'}</div>`);
 
 const A={
@@ -303,6 +308,9 @@ const A={
  billok(d){const name=$('#bn').value.trim(),amt=cents($('#ba').value);if(!name)return err('Type the bill.');if(!amt)return err('Type what it costs.');const id=d.id||uid();put({['bills/'+id]:{o:S.bills[id]?.o||Date.now(),name,amt}});grownSheet()},
  billno(d){put({['bills/'+d.id]:null});grownSheet()},
  setok(){const pin=$('#np').value.trim();if(pin&&!/^\d{3,8}$/.test(pin))return err('Use 3 to 8 numbers for the PIN.');put({'set/payday':+$('#pd').value,'set/pin':pin||null});close()},
+ reset:resetSheet,
+ resetmoney(){close();put({log:null,checks:null,'set/start':Date.now()});up()},
+ resetall(){const n=starter();close();put({log:null,checks:null,bills:null,goal:null,jobs:n.jobs,set:n.set});up()},
  fix:fixSheet, del(d){const e=S.log[d.id];if(!e)return;if(bal()-e.amt<0)return err('Removing that would leave less than $0. Remove what was spent first.'),dlg.scrollTo(0,0);put({['log/'+d.id]:null});fixSheet()},
  sync(){const c=$('#sc').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<6)return err2('Use at least 6 letters or numbers.');
   if(c===code)return;leave();code=c;store('heathjr_code',c);pending={};savePend();connect();grownSheet()},
@@ -322,7 +330,12 @@ const savePend=()=>store('heathjr_pend',JSON.stringify(pending));
 const syncText=()=>({off:'Use the same code on your phone and his device to see the same piggy bank.',wait:'Connecting…',ok:'Connected.'}[status]||status);
 function setStatus(s){status=s;const e=$('#syncst');if(e)e.textContent=syncText()}
 function leave(){if(ref)ref.off();ref=null}
-function queue(ch){if(!code)return;Object.assign(pending,ch);savePend();flush()}
+function queue(ch){ // Firebase refuses an update holding both a branch and something inside it, so fold them together
+ if(!code)return;
+ for(const p in ch){const top=p.split('/')[0];
+  if(p!==top&&top in pending){const o=structuredClone(pending[top]||{});setPath(o,p.slice(top.length+1),ch[p]);pending[top]=o}
+  else{for(const q in pending)if(q.startsWith(p+'/'))delete pending[q];pending[p]=ch[p]}}
+ savePend();flush()}
 function flush(){ // pending survives a reload, so changes made offline still go up
  if(!ref||status!=='ok'||!Object.keys(pending).length)return;
  const sent={...pending},u={updatedAt:Date.now()};for(const p in sent)u['data/'+p]=sent[p];
