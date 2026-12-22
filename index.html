@@ -24,7 +24,7 @@ button{font:700 18px/1.2 'Atkinson Hyperlegible',Verdana,sans-serif;color:var(--
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:4px solid #7a3df0;outline-offset:2px}
 input,select{font:16px 'Atkinson Hyperlegible',Verdana,sans-serif;color:var(--ink);background:#fff;border:2px solid #9aa6c8;border-radius:10px;min-height:46px;padding:8px 10px;width:100%}
-label{font-weight:700;font-size:16px;display:block}
+label{font-weight:700;font-size:16px;display:block;margin-bottom:6px}
 .wrap{max-width:640px;margin:0 auto;padding:0 18px}
 .go{background:var(--ink);color:#fff}.link{background:none;text-decoration:underline;padding-inline:6px}
 .small{font-size:16px;color:var(--soft)}
@@ -95,13 +95,14 @@ dialog::backdrop{background:rgba(23,38,92,.6)}
 .edit .f{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px}
 .edit .f3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
 .err{color:#b31f1f;font-weight:700}.err:empty{display:none}
+.pick button[aria-pressed=true]{background:var(--gold);box-shadow:inset 0 0 0 3px #c98a00}
 .sh h3{margin:10px 0 0;font-size:20px}
 </style>
 <dialog id="dlg" aria-label="Piggy bank"></dialog>
 
 <script>
 {
-const BUILD='2026-12-21-A', KEY='heathjr_v1';
+const BUILD='2026-12-21-B', KEY='heathjr_v1';
 const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -149,12 +150,13 @@ function render(){
  const b=bal(), e=earned(), jobs=list(S.jobs), p=payInfo();
  $('#bal').textContent=money(b);
  const g=S.goal;
- if(!g)$('#goal').innerHTML='<button data-a="goal">What are you saving for?</button>';
+ if(!g)$('#goal').innerHTML='<button data-a="goal">Pick a savings goal</button>';
+ else if(b>=g.amt&&g.kind==='amt')$('#goal').innerHTML=`<b>You did it! You saved ${money(g.amt)}!</b><button data-a="goalnew">Pick a new goal</button>`;
  else if(b>=g.amt)$('#goal').innerHTML=`<b>You saved enough for ${esc(g.name)}!</b><button data-a="bought">I bought it</button>`;
  else{
   const pays=log().filter(x=>x.t==='pay').slice(-4), avg=(pays.length?pays.reduce((t,x)=>t+x.amt,0)/pays.length:weekMax())-billSum();
   const n=avg>0?Math.ceil((g.amt-b)/avg):0;
-  $('#goal').innerHTML=`<span><b>${money(g.amt-b)}</b> to go for <b>${esc(g.name)}</b>${n?`<br>About ${n} more payday${n>1?'s':''}`:''}</span><button data-a="goal" style="margin-left:auto;font-size:16px">Change</button>`;
+  $('#goal').innerHTML=`<span><b>${money(g.amt-b)}</b> to go ${g.kind==='amt'?`to reach <b>${money(g.amt)}</b>`:`for <b>${esc(g.name)}</b>`}${n?`<br>About ${n} more payday${n>1?'s':''}`:''}</span><button data-a="goal" style="margin-left:auto;font-size:16px">Change</button>`;
  }
  $('#jobs').innerHTML=jobs.map(j=>`<div class="job"><div class="nm"><i>${esc(j.icon)}</i><span>${esc(j.name)}</span></div><div class="slots">${
   Array.from({length:j.times},(_,i)=>{const on=i<done(j);return`<button class="coin ${on?'on':''} ${popped===j.id+i?'pop':''}" data-a="tick" data-id="${esc(j.id)}" data-i="${i}" aria-pressed="${on}" aria-label="${esc(j.name)}, ${short(j.pay)}, ${i+1} of ${j.times}">${short(j.pay)}</button>`}).join('')}</div></div>`).join('')
@@ -165,7 +167,7 @@ function render(){
  $('#bills').innerHTML=bl.length?`<h2>Bills</h2><p class="small">Paid on payday, before the rest goes in your piggy bank.</p>${bl.map(x=>`<div class="row"><div class="g">${esc(x.name)}</div><div class="m">${money(x.amt)}</div></div>`).join('')}`:'';
  $('#bills').hidden=!bl.length;
  const h=log().reverse();
- $('#hist').innerHTML=`<h2>Money in and out</h2>${h.slice(0,5).map(row).join('')||'<p class="small">Count what’s in your piggy bank, then tap “Put money in.”</p>'}${h.length>5?'<button class="link" data-a="all">See everything</button>':''}`;
+ $('#hist').innerHTML=`<h2>Money in and out</h2>${h.slice(0,5).map(row).join('')||'<p class="small">Count what’s in your piggy bank, then tap “Put money in.” Or a grown-up can type the starting balance.</p>'}${h.length>5?'<button class="link" data-a="all">See everything</button>':''}`;
  draw(b);
 }
 const row=(e,del)=>`<div class="row"><div class="g">${esc(e.note)}<small>${new Date(e.at).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</small></div><div class="m ${e.amt<0?'minus':'plus'}">${e.amt<0?'−':'+'}${money(Math.abs(e.amt))}</div>${del===true?`<button data-a="del" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.note)}">Remove</button>`:''}</div>`;
@@ -205,7 +207,7 @@ function draw(b){
   place(a);raf=requestAnimationFrame(step);
  }else place(end);
  shown=b;
- svg.setAttribute('aria-label',`Savings roller coaster. You have ${money(b)}${g?` of ${money(g.amt)} for ${g.name}`:''}.`);
+ svg.setAttribute('aria-label',`Savings roller coaster. You have ${money(b)}${g?` of ${money(g.amt)}${g.kind==='amt'?'':' for '+g.name}`:''}.`);
 }
 let lastW=0;const ro=new ResizeObserver(()=>{const w=$('#track').clientWidth;if(w!==lastW){lastW=w;draw(bal())}});ro.observe($('#track'));
 
@@ -245,12 +247,17 @@ function paySheet(){const p=plan();
  <div><p style="text-align:center">${p.net<0?'Comes out of your piggy bank':'Goes in your piggy bank'}</p><div class="sum">${money(Math.abs(p.net))}</div></div>
  <p class="small">Grown-up: hand over the money, then tap the button. The coins start over for a new week.</p><button class="go" data-a="paid">Paid</button>`)}
 
-function goalSheet(){const g=S.goal||{};
- sheet('Saving for',`<div><label for="gn">What do you want?</label><input id="gn" maxlength="30" value="${esc(g.name||'')}"></div><div><label for="ga">How much does it cost?</label><input id="ga" inputmode="decimal" placeholder="$" value="${g.amt?(g.amt/100).toFixed(2):''}"></div><p class="err" id="err" role="alert"></p><button class="go" data-a="goalok">Save goal</button>${S.goal?'<button class="link" data-a="goalno">Stop saving for this</button>':''}`)}
+function goalSheet(kind,fresh){const g=fresh?{}:S.goal||{};kind=kind||(S.goal?(g.kind||'item'):'amt');P={kind};
+ sheet('My goal',`<div class="two pick" role="group" aria-label="Kind of goal"><button data-a="gkind" data-k="amt" aria-pressed="${kind==='amt'}">Save up an amount</button><button data-a="gkind" data-k="item" aria-pressed="${kind==='item'}">Buy something</button></div>
+ ${kind==='item'?`<div><label for="gn">What do you want?</label><input id="gn" maxlength="30" value="${esc(g.name||'')}"></div>`:''}<div><label for="ga">${kind==='item'?'How much does it cost?':'How much do you want to save?'}</label><input id="ga" inputmode="decimal" placeholder="$" value="${g.amt?(g.amt/100).toFixed(2):''}"></div><p class="err" id="err" role="alert"></p><button class="go" data-a="goalok">Save goal</button>${S.goal?'<button class="link" data-a="goalno">Stop this goal</button>':''}`)}
+// typing a balance logs the difference, so the history always adds up
+function balSheet(){const first=!log().length;
+ sheet(first?'Starting balance':'Set the balance',`<p>${first?'Count what’s in the piggy bank and type the total.':`The app says ${money(bal())}. If the real piggy bank has a different amount, type it here.`}</p><div><label for="sb">Amount in the piggy bank</label><input id="sb" inputmode="decimal" placeholder="$"></div><p class="err" id="err" role="alert"></p><button class="go" data-a="balok">Save balance</button>`)}
 
 /* ---------- grown-ups ---------- */
 function grownSheet(){
  sheet('Grown-ups',`<p>All jobs done pays <b>${money(weekMax())}</b> a week${billSum()?`, minus <b>${money(billSum())}</b> in bills`:''}.</p>
+ <div class="row"><div class="g">Piggy bank<small>${money(bal())}</small></div><button data-a="setbal">${log().length?'Set balance':'Set starting balance'}</button></div>
  <h3>Jobs</h3>${list(S.jobs).map(j=>`<div class="row"><div class="g">${esc(j.icon)} ${esc(j.name)}<small>${short(j.pay)}, ${j.times} time${j.times>1?'s':''} a week</small></div><button data-a="ejob" data-id="${esc(j.id)}">Edit</button></div>`).join('')}<button data-a="ejob" data-id="">Add a job</button>
  <h3>Bills</h3><p class="small">Optional. A small bill, like 50¢ for “Wi-Fi,” lets a kid practice paying one every payday.</p>${list(S.bills).map(b=>`<div class="row"><div class="g">${esc(b.name)}<small>${money(b.amt)} each payday</small></div><button data-a="ebill" data-id="${esc(b.id)}">Edit</button></div>`).join('')}<button data-a="ebill" data-id="">Add a bill</button>
  <h3>Settings</h3><div class="two"><div><label for="pd">Payday</label><select id="pd">${DAYS.map((d,i)=>`<option value="${i}" ${i===+S.set.payday?'selected':''}>${d}</option>`).join('')}</select></div>
@@ -280,8 +287,10 @@ const A={
  paid(){const p=plan();if(!p.e)return close();const ch=add('pay',p.e,'Payday'),at=Object.values(ch)[0].at;
   p.paid.forEach((b,i)=>ch['log/'+uid()]={t:'bill',amt:-b.amt,note:'Bill: '+b.name,at:at+i+1});
   for(const id in S.checks)ch['checks/'+id]=null;close();put(ch);up()},
- goal:goalSheet,
- goalok(){const name=$('#gn').value.trim(),amt=cents($('#ga').value);if(!name)return err('Type what you’re saving for.');if(!amt)return err('Type how much it costs.');close();put({goal:{name,amt}})},
+ goal:()=>goalSheet(), goalnew:()=>goalSheet('amt',true), gkind(d){const v=$('#ga').value;goalSheet(d.k);$('#ga').value=v},
+ goalok(){const item=P.kind==='item',name=item?$('#gn').value.trim():'',amt=cents($('#ga').value);if(item&&!name)return err('Type what you’re saving for.');if(!amt)return err(item?'Type how much it costs.':'Type how much you want to save.');close();put({goal:{kind:P.kind,name,amt}})},
+ setbal:balSheet,
+ balok(){const v=$('#sb').value.trim();if(!/\d/.test(v))return err('Type an amount.');const first=!log().length,diff=cents(v)-bal();close();if(diff)put(add('set',diff,first?'Starting money':'Balance corrected'));up()},
  goalno(){close();put({goal:null})},
  bought(){const g=S.goal;if(!g||bal()<g.amt)return;sheet('You did it!',`<p>${money(g.amt)} will come out of your piggy bank for <b>${esc(g.name)}</b>. You’ll have ${money(bal()-g.amt)} left.</p><button class="go" data-a="boughtok">I bought it</button>`)},
  boughtok(){const g=S.goal;close();if(g&&bal()>=g.amt)put({...add('out',-g.amt,g.name),goal:null})},
