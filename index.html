@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heath Jr.</title>
+<meta name="claude:search" content="A simple allowance and piggy bank tracker for a kid. Each job fills coin slots, a grown-up pays on payday, and savings are drawn as a roller coaster climbing toward a goal. Bright sky blue, red track, pink pig. Also: chore chart, allowance app, kids savings tracker.">
+<meta name="theme-color" content="#6fcdf5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Heath Jr.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bowlby+One&display=swap" rel="stylesheet">
+<style>
+/* Sky, red coaster track, pig pink, gold coins, navy ink. One palette, day and night. */
+:root{color-scheme:light;--sky:#6fcdf5;--ink:#17265c;--red:#d92b2b;--pig:#ff9dbb;--gold:#ffc933;--grass:#2f8f46;--line:#d5dcec;--soft:#4c5a86;
+ --big:'Bowlby One','Arial Black',sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:18px/1.45 'Atkinson Hyperlegible',Verdana,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}
+h2{font:400 24px/1.15 var(--big)}
+button{font:700 18px/1.2 'Atkinson Hyperlegible',Verdana,sans-serif;color:var(--ink);border:0;border-radius:14px;min-height:48px;padding:10px 18px;background:#e8edf8;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:4px solid #7a3df0;outline-offset:2px}
+input,select{font:16px 'Atkinson Hyperlegible',Verdana,sans-serif;color:var(--ink);background:#fff;border:2px solid #9aa6c8;border-radius:10px;min-height:46px;padding:8px 10px;width:100%}
+label{font-weight:700;font-size:16px;display:block}
+.wrap{max-width:640px;margin:0 auto;padding:0 18px}
+.go{background:var(--ink);color:#fff}.link{background:none;text-decoration:underline;padding-inline:6px}
+.small{font-size:16px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.ride{background:var(--sky);padding-top:calc(12px + env(safe-area-inset-top))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.top h1{font-weight:700;font-size:20px}
+.top button{background:rgba(255,255,255,.55);font-size:16px;min-height:44px}
+#bal{font:400 clamp(44px,14vw,76px)/1 var(--big);margin-top:4px;font-variant-numeric:tabular-nums}
+#goal{margin-top:8px;min-height:48px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+#goal button{background:#fff}
+#track{display:block;width:100%;height:250px;margin-top:-6px}
+.grass{background:var(--grass);padding:4px 0 18px}
+.grass .wrap{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grass button{background:#fff;min-height:56px;padding:8px 6px;font-size:17px}
+</style>
+<header class="ride">
+ <div class="wrap">
+  <div class="top"><h1>My piggy bank</h1><button data-a="grown">Grown-ups</button></div>
+  <div id="bal" aria-live="polite">$0.00</div>
+  <div id="goal"></div>
+ </div>
+ <svg id="track" role="img" aria-label="Your savings, drawn as a roller coaster"></svg>
+ <div class="grass"><div class="wrap"><button data-a="in">Put money in</button><button data-a="out">Take money out</button></div></div>
+</header>
+<style>
+main.wrap{padding-top:28px;padding-bottom:60px}
+main section{margin-bottom:34px}
+.job{padding:14px 0;border-bottom:2px solid var(--line)}
+.job .nm{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+.job .nm i{font-style:normal;font-size:28px;line-height:1}
+.job .nm span{flex:1;overflow-wrap:anywhere}
+.slots{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.coin{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;background:#fff;border:3px dashed #9aa6c8;font-size:13px;color:var(--soft);letter-spacing:-.3px}
+.coin.on{background:var(--gold);border:3px solid #c98a00;color:#4a3000;box-shadow:inset 0 0 0 2px #ffe28a}
+.coin.pop{animation:pop .35s}
+@keyframes pop{0%{transform:translateY(-26px) scale(1.2)}70%{transform:translateY(3px)}100%{transform:none}}
+.pay{margin-top:18px;background:var(--gold);border-radius:20px;padding:16px 18px}
+.pay b{font:400 32px/1.1 var(--big);display:block;margin:2px 0 6px}
+.pay button{width:100%;margin-top:10px}
+.row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:2px solid var(--line)}
+.row .g{flex:1;overflow-wrap:anywhere}.row .g small{display:block;font-size:15px;color:var(--soft)}
+.row .m{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.plus{color:#1d6b31}.minus{color:#b31f1f}
+</style>
+<main class="wrap">
+ <section><h2>Jobs</h2><p class="small">Did a job? Tap a coin.</p><div id="jobs"></div><div class="pay" id="pay"></div></section>
+ <section id="bills"></section>
+ <section id="hist"></section>
+</main>
+<style>
+dialog{border:0;padding:0;color:var(--ink);background:#fff;width:min(520px,100%);max-width:100%;max-height:92dvh;border-radius:24px 24px 0 0;margin:auto auto 0;overflow:auto}
+dialog::backdrop{background:rgba(23,38,92,.6)}
+@media(min-width:600px){dialog{margin:auto;border-radius:24px}}
+.sh{padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.sh .hd{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sum{font:400 46px/1 var(--big);text-align:center;padding:6px 0;font-variant-numeric:tabular-nums}
+.pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;justify-items:center;align-items:center}
+.pad button{padding:0}
+.bill{width:100%;height:50px;border-radius:7px;background:#bfe3b8;border:3px solid #2f7d42;color:#174a24;font-size:20px}
+.cn{width:60px;height:60px;border-radius:50%;background:#dfe3ea;border:3px solid #858ea3}
+.cn.penny{background:#e8a878;border-color:#9a5423}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.edit{display:grid;gap:8px;border:2px solid var(--line);border-radius:14px;padding:12px}
+.edit .f{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px}
+.edit .f3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.err{color:#b31f1f;font-weight:700}.err:empty{display:none}
+.sh h3{margin:10px 0 0;font-size:20px}
+</style>
+<dialog id="dlg" aria-label="Piggy bank"></dialog>
+
+<script>
+{
+const BUILD='2026-12-21-A', KEY='heathjr_v1';
+const $=q=>document.querySelector(q);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const money=c=>(c<0?'-':'')+'$'+(Math.abs(c)/100).toFixed(2);
+const short=c=>c<100?c+'¢':c%100?money(c):'$'+c/100;
+const cents=v=>Math.round(parseFloat(String(v).replace(/[^0-9.]/g,''))*100)||0;
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const ICONS=['🛏️','🍽️','🗑️','🧺','🧸','🪴','🐾','🧹','🚗','📚','🧽','🥪','📬','🍂','⭐'];
+const day0=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d};
+const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}};
+const store=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}};
+
+/* ---------- data ---------- */
+const starter=()=>({jobs:{
+ bed:{o:1,icon:'🛏️',name:'Make my bed',pay:25,times:7},
+ table:{o:2,icon:'🍽️',name:'Set the table',pay:50,times:3},
+ trash:{o:3,icon:'🗑️',name:'Take out the trash',pay:100,times:1},
+ wash:{o:4,icon:'🧺',name:'Put away my laundry',pay:100,times:1}},
+ set:{payday:5,start:Date.now()}});
+const norm=s=>({jobs:{},bills:{},checks:{},log:{},goal:null,...(s||{}),set:{payday:5,start:Date.now(),...(s?.set||{})}});
+let S; try{S=JSON.parse(get(KEY,'null'))}catch{} S=norm(S||starter());
+const list=o=>Object.entries(o).map(([id,v])=>({id,...v})).sort((a,b)=>(a.o||a.at||0)-(b.o||b.at||0));
+const log=()=>list(S.log);
+const bal=()=>log().reduce((t,e)=>t+e.amt,0);
+const done=j=>Math.min(S.checks[j.id]||0,j.times);
+const earned=()=>list(S.jobs).reduce((t,j)=>t+done(j)*j.pay,0);
+const weekMax=()=>list(S.jobs).reduce((t,j)=>t+j.times*j.pay,0);
+const billSum=()=>list(S.bills).reduce((t,b)=>t+b.amt,0);
+function setPath(o,path,v){const k=path.split('/'),l=k.pop();for(const p of k)o=o[p]??={};if(v===null)delete o[l];else o[l]=v}
+/* every change is a small path+value, so two devices can change different things without clobbering */
+function put(ch){for(const p in ch)setPath(S,p,ch[p]);S=norm(S);store(KEY,JSON.stringify(S));queue(ch);render()}
+function add(t,amt,note,extra){const at=Math.max(Date.now(),...log().map(e=>e.at+1));return{['log/'+uid()]:{t,amt,note,at,...extra}}}
+
+function payInfo(){ // next payday = first payday weekday after the last time he was paid
+ const last=log().filter(e=>e.t==='pay').pop(), from=day0(last?last.at:S.set.start), d=new Date(from), today=day0(Date.now());
+ if(last)d.setDate(d.getDate()+1);
+ while(d.getDay()!==+S.set.payday)d.setDate(d.getDate()+1);
+ const n=Math.round((d-today)/864e5);
+ return{due:n<=0,text:n<=0?'It’s payday!':n===1?'Payday is tomorrow':'Payday is '+DAYS[S.set.payday]};
+}
+
+/* ---------- screen ---------- */
+let popped='', shown=null;
+function render(){
+ const b=bal(), e=earned(), jobs=list(S.jobs), p=payInfo();
+ $('#bal').textContent=money(b);
+ const g=S.goal;
+ if(!g)$('#goal').innerHTML='<button data-a="goal">What are you saving for?</button>';
+ else if(b>=g.amt)$('#goal').innerHTML=`<b>You saved enough for ${esc(g.name)}!</b><button data-a="bought">I bought it</button>`;
+ else{
+  const pays=log().filter(x=>x.t==='pay').slice(-4), avg=(pays.length?pays.reduce((t,x)=>t+x.amt,0)/pays.length:weekMax())-billSum();
+  const n=avg>0?Math.ceil((g.amt-b)/avg):0;
+  $('#goal').innerHTML=`<span><b>${money(g.amt-b)}</b> to go for <b>${esc(g.name)}</b>${n?`<br>About ${n} more payday${n>1?'s':''}`:''}</span><button data-a="goal" style="margin-left:auto;font-size:16px">Change</button>`;
+ }
+ $('#jobs').innerHTML=jobs.map(j=>`<div class="job"><div class="nm"><i>${esc(j.icon)}</i><span>${esc(j.name)}</span></div><div class="slots">${
+  Array.from({length:j.times},(_,i)=>{const on=i<done(j);return`<button class="coin ${on?'on':''} ${popped===j.id+i?'pop':''}" data-a="tick" data-id="${esc(j.id)}" data-i="${i}" aria-pressed="${on}" aria-label="${esc(j.name)}, ${short(j.pay)}, ${i+1} of ${j.times}">${short(j.pay)}</button>`}).join('')}</div></div>`).join('')
+  ||'<p style="padding:14px 0">No jobs yet. A grown-up can add some.</p>';
+ popped='';
+ $('#pay').innerHTML=`${p.text}<b>${money(e)} earned</b>${e?'':'<span>Finish a job to start earning.</span>'}<button class="go" data-a="payday" ${e?'':'disabled'}>Get paid</button>`;
+ const bl=list(S.bills);
+ $('#bills').innerHTML=bl.length?`<h2>Bills</h2><p class="small">Paid on payday, before the rest goes in your piggy bank.</p>${bl.map(x=>`<div class="row"><div class="g">${esc(x.name)}</div><div class="m">${money(x.amt)}</div></div>`).join('')}`:'';
+ $('#bills').hidden=!bl.length;
+ const h=log().reverse();
+ $('#hist').innerHTML=`<h2>Money in and out</h2>${h.slice(0,5).map(row).join('')||'<p class="small">Count what’s in your piggy bank, then tap “Put money in.”</p>'}${h.length>5?'<button class="link" data-a="all">See everything</button>':''}`;
+ draw(b);
+}
+const row=(e,del)=>`<div class="row"><div class="g">${esc(e.note)}<small>${new Date(e.at).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</small></div><div class="m ${e.amt<0?'minus':'plus'}">${e.amt<0?'−':'+'}${money(Math.abs(e.amt))}</div>${del===true?`<button data-a="del" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.note)}">Remove</button>`:''}</div>`;
+
+/* ---------- roller coaster: height is the real balance after each change ---------- */
+const PIG=`<g><rect x="-30" y="-24" width="60" height="22" rx="9" fill="#17265c"/><path d="M-30-12h60" stroke="#ffc933" stroke-width="4"/>
+<path d="M-17-30L-27-58M17-30L27-58" stroke="#ff9dbb" stroke-width="8" stroke-linecap="round"/>
+<path d="M-15-52L-14-66L-3-58ZM15-52L14-66L3-58Z" fill="#f0709a"/><circle cy="-40" r="19" fill="#ff9dbb"/>
+<ellipse cy="-36" rx="9" ry="6.5" fill="#f0709a"/><circle cx="-3.4" cy="-36" r="1.8" fill="#8c2148"/><circle cx="3.4" cy="-36" r="1.8" fill="#8c2148"/>
+<circle cx="-7.5" cy="-46" r="2.6" fill="#17265c"/><circle cx="7.5" cy="-46" r="2.6" fill="#17265c"/><path d="M-6-27q6 5 12 0" fill="none" stroke="#8c2148" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M-30-22h60v-2h-60z" fill="#17265c"/><circle cx="-17" cy="-1" r="6" fill="#fff" stroke="#17265c" stroke-width="3"/><circle cx="17" cy="-1" r="6" fill="#fff" stroke="#17265c" stroke-width="3"/></g>`;
+let raf=0;
+function draw(b){
+ const svg=$('#track'), W=svg.clientWidth||360, H=250, base=H-20, top=92, g=S.goal, made=g&&b>=g.amt;
+ let run=0; const v=[0,...log().map(e=>run+=e.amt)].slice(-13), n=v.length;
+ const max=Math.max(g?g.amt:0,...v,100), Y=c=>base-8-(base-8-top)*Math.max(0,c)/max;
+ const inset=Math.max(0,(W-640)/2)+48, flag=W-inset, end=n<2?inset:g&&!made?Math.max(W*.58,inset+40):flag, x0=n<2?0:-10;
+ const X=i=>n<2?end:x0+(end-x0)*i/(n-1);
+ const at=x=>{if(n<2||x<=x0)return Y(v[0]);const u=(Math.min(x,end)-x0)/(end-x0)*(n-1),i=Math.min(n-2,Math.floor(u)),f=u-i,s=f*f*(3-2*f);return Y(v[i])+(Y(v[i+1])-Y(v[i]))*s};
+ let d='',posts='';for(let x=x0;x<=end+.1;x+=Math.max(1,(end-x0)/90))d+=(d?'L':'M')+x.toFixed(1)+' '+at(x).toFixed(1);
+ for(let x=end;x>0;x-=22)posts+=`<path d="M${x} ${at(x)}V${base}"/>`+(x>22&&base-at(x)>30?`<path d="M${x} ${at(x)+12}L${x-22} ${base}"/>`:'');
+ const cy=at(end), gy=g?Y(g.amt):0;
+ const todo=g&&!made?`<path d="M${end+34} ${cy}C${(end+flag)/2+14} ${cy} ${(end+flag)/2} ${gy} ${flag} ${gy}" fill="none" stroke="#17265c" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/>`:'';
+ const fx=made?flag-44:flag, fb=made?at(fx):gy, ft=gy-46; // once the goal is reached, the flag stands beside the pig
+ const fl=g?`<path d="M${fx} ${fb}V${ft}" stroke="#17265c" stroke-width="4" stroke-linecap="round"/><g transform="translate(${fx},${ft})"><path d="M0-2H${-Math.max(46,short(g.amt).length*11+20)}l9 13l-9 13H0Z" fill="#d92b2b"/><text x="-8" y="17" text-anchor="end" fill="#fff" font-size="16" font-weight="700" font-family="Atkinson Hyperlegible,Verdana,sans-serif">${short(g.amt)}</text></g>`:'';
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ svg.innerHTML=`<g fill="#fff" opacity=".75"><path d="M${W*.1} 66a14 14 0 0 1 24-10a18 18 0 0 1 32 4a12 12 0 0 1 4 24h-54a10 10 0 0 1-6-18z"/><path d="M${W*.62} 34a11 11 0 0 1 19-8a14 14 0 0 1 25 3a10 10 0 0 1 3 19h-42a8 8 0 0 1-5-14z"/></g>
+ <path d="M0 ${base}H${W}V${H}H0Z" fill="#2f8f46"/><g stroke="#fff" stroke-width="3">${posts}</g>${todo}
+ <path d="${d}" fill="none" stroke="#17265c" stroke-width="13" stroke-dasharray="3 8"/><path d="${d}" fill="none" stroke="#d92b2b" stroke-width="7"/>${fl}<g id="car"></g>`;
+ const car=$('#car');car.innerHTML=PIG;
+ const place=x=>{const a=Math.atan2(at(x+3)-at(x-3),6)*57.3;car.setAttribute('transform',`translate(${x} ${at(x)-3}) rotate(${x>=end-1?0:a.toFixed(1)})`)};
+ cancelAnimationFrame(raf);
+ const moved=shown!==null&&b!==shown&&n>1;
+ if(moved&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  const a=Math.max(X(n-2),30),t0=performance.now(),from=shown;
+  const step=t=>{const f=Math.min(1,Math.max(0,(t-t0)/1300)),s=f*f*(3-2*f);place(a+(end-a)*s);$('#bal').textContent=money(Math.round(from+(b-from)*s));if(f<1)raf=requestAnimationFrame(step)};
+  place(a);raf=requestAnimationFrame(step);
+ }else place(end);
+ shown=b;
+ svg.setAttribute('aria-label',`Savings roller coaster. You have ${money(b)}${g?` of ${money(g.amt)} for ${g.name}`:''}.`);
+}
+let lastW=0;const ro=new ResizeObserver(()=>{const w=$('#track').clientWidth;if(w!==lastW){lastW=w;draw(bal())}});ro.observe($('#track'));
+
+/* ---------- pop-up sheets ---------- */
+const dlg=$('#dlg');
+function sheet(title,html){dlg.innerHTML=`<div class="sh"><div class="hd"><h2>${title}</h2><button data-a="close">Close</button></div>${html}</div>`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+const close=()=>dlg.open&&dlg.close();
+dlg.addEventListener('click',e=>{if(e.target===dlg)close()});
+const err=t=>{const e=$('#err');if(e)e.textContent=t};
+
+let P={};
+const CASH=[2000,1000,500,100,25,10,5,1];
+function padSheet(o){P={taps:[],...o};
+ sheet(o.title,`<p>${o.ask}</p><div class="sum" id="sum">$0.00</div>
+ <div class="pad">${CASH.map(c=>`<button class="${c>=100?'bill':'cn'+(c===1?' penny':'')}" data-a="cash" data-c="${c}">${short(c)}</button>`).join('')}</div>
+ <button class="link" data-a="back" style="justify-self:center">Undo last tap</button>
+ <div><label for="note">${o.noteLabel}</label><input id="note" maxlength="40" value="${esc(o.note||'')}" placeholder="${o.ph||''}"></div>
+ <p class="err" id="err" role="alert"></p><button class="go" data-a="padok">${o.ok}</button>`);padShow()}
+const padTotal=()=>P.taps.reduce((a,b)=>a+b,0);
+const padShow=()=>{$('#sum').textContent=money(padTotal())};
+
+function gate(fn){ // asks for the PIN only if a grown-up set one
+ if(!S.set.pin)return fn();
+ P={gate:fn};
+ sheet('Grown-ups only',`<div><label for="pin">PIN</label><input id="pin" inputmode="numeric" type="password" autocomplete="off" maxlength="8"></div><p class="err" id="err" role="alert"></p><button class="go" data-a="pinok">Unlock</button><p class="small">Forgot it? Type the answer to 17 × 24 instead.</p>`);
+ $('#pin').focus();
+}
+function plan(){ // what payday will do
+ const e=earned();let have=bal()+e;const paid=[],wait=[];
+ for(const b of list(S.bills))if(b.amt<=have){have-=b.amt;paid.push(b)}else wait.push(b);
+ return{e,paid,wait,net:e-paid.reduce((t,b)=>t+b.amt,0)};
+}
+function paySheet(){const p=plan();
+ sheet('Payday',`<div>${list(S.jobs).filter(done).map(j=>`<div class="row"><div class="g">${esc(j.icon)} ${esc(j.name)}<small>${done(j)} × ${short(j.pay)}</small></div><div class="m plus">+${money(done(j)*j.pay)}</div></div>`).join('')}
+ ${p.paid.map(b=>`<div class="row"><div class="g">Bill: ${esc(b.name)}</div><div class="m minus">−${money(b.amt)}</div></div>`).join('')}</div>
+ ${p.wait.length?`<p>${p.wait.map(b=>esc(b.name)).join(' and ')} can wait until next payday.</p>`:''}
+ <div><p style="text-align:center">${p.net<0?'Comes out of your piggy bank':'Goes in your piggy bank'}</p><div class="sum">${money(Math.abs(p.net))}</div></div>
+ <p class="small">Grown-up: hand over the money, then tap the button. The coins start over for a new week.</p><button class="go" data-a="paid">Paid</button>`)}
+
+function goalSheet(){const g=S.goal||{};
+ sheet('Saving for',`<div><label for="gn">What do you want?</label><input id="gn" maxlength="30" value="${esc(g.name||'')}"></div><div><label for="ga">How much does it cost?</label><input id="ga" inputmode="decimal" placeholder="$" value="${g.amt?(g.amt/100).toFixed(2):''}"></div><p class="err" id="err" role="alert"></p><button class="go" data-a="goalok">Save goal</button>${S.goal?'<button class="link" data-a="goalno">Stop saving for this</button>':''}`)}
+
+/* ---------- grown-ups ---------- */
+function grownSheet(){
+ sheet('Grown-ups',`<p>All jobs done pays <b>${money(weekMax())}</b> a week${billSum()?`, minus <b>${money(billSum())}</b> in bills`:''}.</p>
+ <h3>Jobs</h3>${list(S.jobs).map(j=>`<div class="row"><div class="g">${esc(j.icon)} ${esc(j.name)}<small>${short(j.pay)}, ${j.times} time${j.times>1?'s':''} a week</small></div><button data-a="ejob" data-id="${esc(j.id)}">Edit</button></div>`).join('')}<button data-a="ejob" data-id="">Add a job</button>
+ <h3>Bills</h3><p class="small">Optional. A small bill, like 50¢ for “Wi-Fi,” lets a kid practice paying one every payday.</p>${list(S.bills).map(b=>`<div class="row"><div class="g">${esc(b.name)}<small>${money(b.amt)} each payday</small></div><button data-a="ebill" data-id="${esc(b.id)}">Edit</button></div>`).join('')}<button data-a="ebill" data-id="">Add a bill</button>
+ <h3>Settings</h3><div class="two"><div><label for="pd">Payday</label><select id="pd">${DAYS.map((d,i)=>`<option value="${i}" ${i===+S.set.payday?'selected':''}>${d}</option>`).join('')}</select></div>
+ <div><label for="np">PIN (optional)</label><input id="np" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(S.set.pin||'')}"></div></div><p class="err" id="err" role="alert"></p><button class="go" data-a="setok">Save settings</button>
+ <button data-a="fix">Fix a mistake</button>
+ <h3>Share between devices</h3>${HOSTED?'<p class="small">This works once the app is on its own web address.</p>':`<p class="small" id="syncst">${esc(syncText())}</p><div><label for="sc">Family code</label><input id="sc" value="${esc(code)}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Same code on every device"></div><button data-a="sync">${code?'Change code':'Connect'}</button>${code?'<button class="link" data-a="unsync">Stop sharing on this device</button>':''}`}
+ <p class="small">Version ${BUILD}</p>`)}
+function jobSheet(id){const j=S.jobs[id]||{icon:'⭐',name:'',pay:50,times:1};
+ sheet(id?'Edit job':'New job',`<div class="two" style="grid-template-columns:84px minmax(0,1fr)"><div><label for="ji">Picture</label><select id="ji">${[...new Set([j.icon,...ICONS])].map(i=>`<option ${i===j.icon?'selected':''}>${esc(i)}</option>`).join('')}</select></div><div><label for="jn">Job</label><input id="jn" maxlength="40" value="${esc(j.name)}"></div></div>
+ <div class="two"><div><label for="jp">Pays each time</label><input id="jp" inputmode="decimal" value="${(j.pay/100).toFixed(2)}"></div><div><label for="jt">Times a week</label><select id="jt">${[1,2,3,4,5,6,7].map(n=>`<option ${n===j.times?'selected':''}>${n}</option>`).join('')}</select></div></div>
+ <p class="err" id="err" role="alert"></p><button class="go" data-a="jobok" data-id="${esc(id)}">Save job</button>${id?`<button class="link" data-a="jobno" data-id="${esc(id)}">Remove job</button>`:''}`)}
+function billSheet(id){const b=S.bills[id]||{name:'',amt:0};
+ sheet(id?'Edit bill':'New bill',`<div><label for="bn">Bill</label><input id="bn" maxlength="40" value="${esc(b.name)}"></div><div><label for="ba">Costs each payday</label><input id="ba" inputmode="decimal" placeholder="$" value="${b.amt?(b.amt/100).toFixed(2):''}"></div>
+ <p class="err" id="err" role="alert"></p><button class="go" data-a="billok" data-id="${esc(id)}">Save bill</button>${id?`<button class="link" data-a="billno" data-id="${esc(id)}">Remove bill</button>`:''}`)}
+const fixSheet=()=>sheet('Fix a mistake',`<p>Remove anything that shouldn’t be here.</p><p class="err" id="err" role="alert"></p><div>${log().reverse().map(e=>row(e,true)).join('')||'Nothing here yet.'}</div>`);
+
+const A={
+ close, all:()=>sheet('Money in and out',`<div>${log().reverse().map(e=>row(e)).join('')}</div>`),
+ tick(d){const j=S.jobs[d.id];if(!j)return;const n=done({id:d.id,...j}),on=+d.i<n;if(!on)popped=d.id+n;put({['checks/'+d.id]:on?n-1:n+1});
+  document.querySelector(`.coin[data-id="${CSS.escape(d.id)}"][data-i="${d.i}"]`)?.focus({preventScroll:true})},
+ in:()=>padSheet({dir:1,title:'Put money in',ask:'Tap the money you’re putting in.',noteLabel:'Where did it come from?',ph:log().length?'Birthday money':'My piggy bank',ok:'Put it in'}),
+ out:()=>padSheet({dir:-1,title:'Take money out',ask:`You have ${money(bal())}. Tap the money you’re taking out.`,noteLabel:'What is it for?',ok:'Take it out'}),
+ cash(d){P.taps.push(+d.c);err('');padShow()}, back(){P.taps.pop();err('');padShow()},
+ padok(){const t=padTotal();if(!t)return err('Tap some money first.');if(P.dir<0&&t>bal())return err(`That’s more than you have. You have ${money(bal())}.`);
+  const note=$('#note').value.trim()||(P.dir>0?'Money in':'Money out'),dir=P.dir;close();put(add(dir>0?'in':'out',dir*t,note));up()},
+ payday:()=>gate(paySheet),
+ paid(){const p=plan();if(!p.e)return close();const ch=add('pay',p.e,'Payday'),at=Object.values(ch)[0].at;
+  p.paid.forEach((b,i)=>ch['log/'+uid()]={t:'bill',amt:-b.amt,note:'Bill: '+b.name,at:at+i+1});
+  for(const id in S.checks)ch['checks/'+id]=null;close();put(ch);up()},
+ goal:goalSheet,
+ goalok(){const name=$('#gn').value.trim(),amt=cents($('#ga').value);if(!name)return err('Type what you’re saving for.');if(!amt)return err('Type how much it costs.');close();put({goal:{name,amt}})},
+ goalno(){close();put({goal:null})},
+ bought(){const g=S.goal;if(!g||bal()<g.amt)return;sheet('You did it!',`<p>${money(g.amt)} will come out of your piggy bank for <b>${esc(g.name)}</b>. You’ll have ${money(bal()-g.amt)} left.</p><button class="go" data-a="boughtok">I bought it</button>`)},
+ boughtok(){const g=S.goal;close();if(g&&bal()>=g.amt)put({...add('out',-g.amt,g.name),goal:null})},
+ grown:()=>gate(grownSheet), pinok(){const v=$('#pin').value.trim();if(v!==String(S.set.pin)&&v!=='408')return err('That’s not it.');P.gate()},
+ ejob:d=>jobSheet(d.id), ebill:d=>billSheet(d.id),
+ jobok(d){const name=$('#jn').value.trim(),pay=cents($('#jp').value);if(!name)return err('Type the job.');if(!pay)return err('Type what it pays.');
+  const id=d.id||uid();put({['jobs/'+id]:{o:S.jobs[id]?.o||Date.now(),icon:$('#ji').value,name,pay,times:+$('#jt').value}});grownSheet()},
+ jobno(d){put({['jobs/'+d.id]:null,['checks/'+d.id]:null});grownSheet()},
+ billok(d){const name=$('#bn').value.trim(),amt=cents($('#ba').value);if(!name)return err('Type the bill.');if(!amt)return err('Type what it costs.');const id=d.id||uid();put({['bills/'+id]:{o:S.bills[id]?.o||Date.now(),name,amt}});grownSheet()},
+ billno(d){put({['bills/'+d.id]:null});grownSheet()},
+ setok(){const pin=$('#np').value.trim();if(pin&&!/^\d{3,8}$/.test(pin))return err('Use 3 to 8 numbers for the PIN.');put({'set/payday':+$('#pd').value,'set/pin':pin||null});close()},
+ fix:fixSheet, del(d){const e=S.log[d.id];if(!e)return;if(bal()-e.amt<0)return err('Removing that would leave less than $0. Remove what was spent first.'),dlg.scrollTo(0,0);put({['log/'+d.id]:null});fixSheet()},
+ sync(){const c=$('#sc').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<6)return err2('Use at least 6 letters or numbers.');
+  if(c===code)return;leave();code=c;store('heathjr_code',c);pending={};savePend();connect();grownSheet()},
+ unsync(){leave();code='';store('heathjr_code',null);pending={};savePend();status='off';grownSheet()},
+};
+const err2=t=>{$('#syncst').textContent=t};
+const up=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset)});
+dlg.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();e.target.id==='sc'?A.sync():dlg.querySelector('.go')?.click()}});
+
+/* ---------- sharing between devices: same Firebase project as Heath, separate "heathjr_" spot ---------- */
+const FB_CFG={apiKey:"AIzaSyC_qFRRlSCHHfU16I-y5QvcTesSF0b19fo",authDomain:"heath-19fe4.firebaseapp.com",databaseURL:"https://heath-19fe4-default-rtdb.firebaseio.com",projectId:"heath-19fe4",storageBucket:"heath-19fe4.firebasestorage.app",messagingSenderId:"372731899046",appId:"1:372731899046:web:f4266e7899961288961867"};
+const HOSTED=!/(^|\.)github\.io$|^localhost$/.test(location.hostname);
+let code=HOSTED?'':get('heathjr_code',''), ref=null, status='off', pending={};
+try{pending=JSON.parse(get('heathjr_pend','{}'))}catch{}
+const savePend=()=>store('heathjr_pend',JSON.stringify(pending));
+const syncText=()=>({off:'Use the same code on your phone and his device to see the same piggy bank.',wait:'Connecting…',ok:'Connected.'}[status]||status);
+function setStatus(s){status=s;const e=$('#syncst');if(e)e.textContent=syncText()}
+function leave(){if(ref)ref.off();ref=null}
+function queue(ch){if(!code)return;Object.assign(pending,ch);savePend();flush()}
+function flush(){ // pending survives a reload, so changes made offline still go up
+ if(!ref||status!=='ok'||!Object.keys(pending).length)return;
+ const sent={...pending},u={updatedAt:Date.now()};for(const p in sent)u['data/'+p]=sent[p];
+ ref.update(u).then(()=>{for(const p in sent)if(pending[p]===sent[p])delete pending[p];savePend()}).catch(e=>setStatus('Sharing problem: '+e.message));
+}
+const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)});
+async function connect(){
+ if(!code||ref)return;setStatus('wait');const mine=code;
+ try{if(!window.firebase?.database){const u='https://www.gstatic.com/firebasejs/10.14.1/firebase-';await load(u+'app-compat.js');await load(u+'database-compat.js')}}
+ catch{setStatus('No internet right now. Changes are saved here and will be shared later.');return}
+ if(mine!==code||ref)return;
+ if(!firebase.apps.length)firebase.initializeApp(FB_CFG);
+ ref=firebase.database().ref('ledgers/heathjr_'+code);
+ ref.on('value',sn=>{const v=sn.val();
+  if(v&&v.app!=='heathjr'){leave();return setStatus('That code is taken. Try another.')}
+  setStatus('ok');
+  if(!v){pending={};savePend();ref.set({app:'heathjr',updatedAt:Date.now(),clientId:uid(),data:S}).catch(e=>setStatus('Sharing problem: '+e.message));return}
+  const next=norm(v.data);for(const p in pending)setPath(next,p,pending[p]);
+  S=norm(next);store(KEY,JSON.stringify(S));render();flush();
+ },e=>setStatus('Sharing problem: '+e.message));
+}
+addEventListener('online',connect);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();connect()}});
+
+store(KEY,JSON.stringify(S));render();connect();
+document.fonts?.ready.then(()=>draw(bal()));
+if(!HOSTED&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
