@@ -104,7 +104,7 @@ dialog::backdrop{background:rgba(23,38,92,.6)}
 
 <script>
 {
-const BUILD='2026-12-21-D', KEY='heathjr_v1';
+const BUILD='2026-12-22-E', KEY='heathjr_v1';
 const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -265,7 +265,7 @@ function grownSheet(){
  <h3>Settings</h3><div class="two"><div><label for="pd">Payday</label><select id="pd">${DAYS.map((d,i)=>`<option value="${i}" ${i===+S.set.payday?'selected':''}>${d}</option>`).join('')}</select></div>
  <div><label for="np">PIN (optional)</label><input id="np" inputmode="numeric" maxlength="8" autocomplete="off" value="${esc(S.set.pin||'')}"></div></div><p class="err" id="err" role="alert"></p><button class="go" data-a="setok">Save settings</button>
  <button data-a="fix">Fix a mistake</button>
- <h3>Share between devices</h3>${HOSTED?'<p class="small">This works once the app is on its own web address.</p>':`<p class="small" id="syncst">${esc(syncText())}</p><div><label for="sc">Family code</label><input id="sc" value="${esc(code)}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Same code on every device"></div><button data-a="sync">${code?'Change code':'Connect'}</button>${code?'<button class="link" data-a="unsync">Stop sharing on this device</button>':''}`}
+ <h3>Share between devices</h3>${HOSTED?'<p class="small">This works once the app is on its own web address.</p>':`<p class="small" id="syncst">${esc(syncText())}</p><div><label for="sc">Family code</label><input id="sc" value="${esc(code)}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Same code on every device"></div><button data-a="sync">${code?'Change code':'Connect'}</button>${code?'<button data-a="syncnow">Get the latest now</button><button class="link" data-a="unsync">Stop sharing on this device</button>':''}`}
  <h3>Start over</h3><button data-a="reset">Reset…</button>
  <p class="small">Version ${BUILD}</p>`)}
 function jobSheet(id){const j=S.jobs[id]||{icon:'⭐',name:'',pay:50,times:1};
@@ -327,9 +327,16 @@ const HOSTED=!/(^|\.)github\.io$|^localhost$/.test(location.hostname);
 let code=HOSTED?'':get('heathjr_code',''), ref=null, status='off', pending={};
 try{pending=JSON.parse(get('heathjr_pend','{}'))}catch{}
 const savePend=()=>store('heathjr_pend',JSON.stringify(pending));
-const syncText=()=>({off:'Use the same code on your phone and his device to see the same piggy bank.',wait:'Connecting…',ok:'Connected.'}[status]||status);
+const DEV=get('heathjr_dev','')||uid();store('heathjr_dev',DEV);
+let online=false, others=0, fresh=false, sending=false, lastAt=0;
+const syncText=()=>{
+ if(!code)return'Use the same code on your phone and the kid’s device to see the same piggy bank.';
+ if(status==='wait')return'Connecting…';
+ if(status!=='ok')return status;
+ if(!online)return'Reconnecting… Changes are saved here and will be shared when you’re back online.';
+ return`Connected. ${others?`${others} other device${others>1?'s are':' is'} open right now.`:'No other device is open right now.'}${fresh?' This device started this code. If you meant to join another device, check the spelling.':''}${lastAt?' Last update '+new Date(lastAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.':''}`};
 function setStatus(s){status=s;const e=$('#syncst');if(e)e.textContent=syncText()}
-function leave(){if(ref)ref.off();ref=null}
+function leave(){if(ref){ref.child('dev/'+DEV).remove().catch(()=>{});ref.off();firebase.database().ref('.info/connected').off()}ref=null;online=false;others=0;fresh=false;sending=false;lastAt=0}
 function queue(ch){ // Firebase refuses an update holding both a branch and something inside it, so fold them together
  if(!code)return;
  for(const p in ch){const top=p.split('/')[0];
@@ -337,9 +344,11 @@ function queue(ch){ // Firebase refuses an update holding both a branch and some
   else{for(const q in pending)if(q.startsWith(p+'/'))delete pending[q];pending[p]=ch[p]}}
  savePend();flush()}
 function flush(){ // pending survives a reload, so changes made offline still go up
- if(!ref||status!=='ok'||!Object.keys(pending).length)return;
- const sent={...pending},u={updatedAt:Date.now()};for(const p in sent)u['data/'+p]=sent[p];
- ref.update(u).then(()=>{for(const p in sent)if(pending[p]===sent[p])delete pending[p];savePend()}).catch(e=>setStatus('Sharing problem: '+e.message));
+ // One send at a time: Firebase calls our listener from inside update(), which used to start another send.
+ if(sending||!ref||status!=='ok'||!Object.keys(pending).length)return;
+ sending=true;const to=ref,sent={...pending},u={updatedAt:Date.now()};for(const p in sent)u['data/'+p]=sent[p];
+ to.update(u).then(()=>{if(to!==ref)return;for(const p in sent)if(pending[p]===sent[p])delete pending[p];savePend();sending=false;flush()})
+  .catch(e=>{if(to===ref){sending=false;setStatus('Sharing problem: '+e.message)}});
 }
 const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)});
 async function connect(){
@@ -348,17 +357,29 @@ async function connect(){
  catch{setStatus('No internet right now. Changes are saved here and will be shared later.');return}
  if(mine!==code||ref)return;
  if(!firebase.apps.length)firebase.initializeApp(FB_CFG);
- ref=firebase.database().ref('ledgers/heathjr_'+code);
- ref.on('value',sn=>{const v=sn.val();
-  if(v&&v.app!=='heathjr'){leave();return setStatus('That code is taken. Try another.')}
-  setStatus('ok');
-  if(!v){pending={};savePend();ref.set({app:'heathjr',updatedAt:Date.now(),clientId:uid(),data:S}).catch(e=>setStatus('Sharing problem: '+e.message));return}
+ const db=firebase.database();try{db.INTERNAL.forceWebSockets()}catch{}
+ const my=ref=db.ref('ledgers/heathjr_'+code);
+ const hello=()=>{if(online&&status==='ok'&&my===ref){const d=my.child('dev/'+DEV);d.onDisconnect().remove().catch(()=>{});d.set(true).catch(()=>{})}};
+ db.ref('.info/connected').on('value',sn=>{online=!!sn.val();hello();setStatus(status)});
+ my.on('value',sn=>{const v=sn.val();
+  if(v&&v.app!=='heathjr'){ref=null;my.off();return setStatus('That code is taken. Try another.')}
+  const first=status!=='ok';
+  if(!v){fresh=true;pending={};savePend();setStatus('ok');my.set({app:'heathjr',updatedAt:Date.now(),clientId:DEV,data:S}).then(hello).catch(e=>setStatus('Sharing problem: '+e.message));return}
+  others=Object.keys(v.dev||{}).filter(d=>d!==DEV).length;if(others)fresh=false;
+  lastAt=v.updatedAt||0;setStatus('ok');if(first)hello();
   const next=norm(v.data);for(const p in pending)setPath(next,p,pending[p]);
-  S=norm(next);store(KEY,JSON.stringify(S));render();flush();
- },e=>setStatus('Sharing problem: '+e.message));
+  const was=JSON.stringify(S);S=norm(next);const now=JSON.stringify(S);
+  if(now!==was){store(KEY,now);render()}
+  flush();
+ },e=>{if(my===ref){ref=null;db.ref('.info/connected').off();setStatus('Sharing problem: '+e.message)}});
 }
-addEventListener('online',connect);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();connect()}});
+// Phones freeze the connection while the app is in the background, so start a new one on the way back.
+function refresh(){if(!code)return;if(!ref)return connect();const db=firebase.database();db.goOffline();db.goOnline()}
+A.syncnow=()=>{setStatus(status);refresh()};
+let hidAt=0;
+addEventListener('online',refresh);
+addEventListener('pageshow',e=>{if(e.persisted)refresh()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}render();if(!ref||Date.now()-hidAt>3000)refresh()});
 
 store(KEY,JSON.stringify(S));render();connect();
 document.fonts?.ready.then(()=>draw(bal()));
