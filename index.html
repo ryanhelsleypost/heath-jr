@@ -91,6 +91,7 @@ dialog::backdrop{background:rgba(23,38,92,.6)}
 .cn{width:60px;height:60px;border-radius:50%;background:#dfe3ea;border:3px solid #858ea3}
 .cn.penny{background:#e8a878;border-color:#9a5423}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;background:var(--gold);border:3px solid var(--ink);border-radius:99px;min-height:54px;padding:12px 24px;white-space:nowrap;box-shadow:0 4px 0 var(--ink)}
 .edit{display:grid;gap:8px;border:2px solid var(--line);border-radius:14px;padding:12px}
 .edit .f{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px}
 .edit .f3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
@@ -102,7 +103,7 @@ dialog::backdrop{background:rgba(23,38,92,.6)}
 
 <script>
 {
-const BUILD='2026-12-21-B', KEY='heathjr_v1';
+const BUILD='2026-12-21-C', KEY='heathjr_v1';
 const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -348,7 +349,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();
 
 store(KEY,JSON.stringify(S));render();connect();
 document.fonts?.ready.then(()=>draw(bal()));
-if(!HOSTED&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!HOSTED&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+
+/* ---------- new version pop-up: BUILD on the server differs from the one running ---------- */
+async function checkForUpdate(){
+ if(HOSTED||$('#upd'))return;
+ try{const m=(await(await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text()).match(/BUILD='([^']+)'/);
+  if(m&&m[1]!==BUILD&&!$('#upd'))document.body.insertAdjacentHTML('beforeend','<button id="upd" data-a="update">New version! Tap to update</button>')}catch{}
+}
+A.update=()=>location.replace(location.pathname+'?v='+Date.now());
+checkForUpdate();setInterval(checkForUpdate,15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForUpdate()});
 }
 </script>
 </body>
