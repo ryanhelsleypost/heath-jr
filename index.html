@@ -66,6 +66,7 @@ main section{margin-bottom:34px}
 .coin.on{background:var(--gold);border:3px solid #c98a00;color:#4a3000;box-shadow:inset 0 0 0 2px #ffe28a}
 .coin.pop{animation:pop .35s}
 @keyframes pop{0%{transform:translateY(-26px) scale(1.2)}70%{transform:translateY(3px)}100%{transform:none}}
+#extras h3{margin:20px 0 4px;font-size:20px}#extras>button{width:100%;margin-top:10px}#extras .row button{font-size:16px;padding:8px 12px;min-height:44px}
 .pay{margin-top:18px;background:var(--gold);border-radius:20px;padding:16px 18px}
 .pay b{font:400 32px/1.1 var(--big);display:block;margin:2px 0 6px}
 .pay button{width:100%;margin-top:10px}
@@ -74,7 +75,7 @@ main section{margin-bottom:34px}
 .row .m{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.plus{color:#1d6b31}.minus{color:#b31f1f}
 </style>
 <main class="wrap">
- <section><h2>Jobs</h2><p class="small">Did a job? Tap a coin.</p><div id="jobs"></div><div class="pay" id="pay"></div></section>
+ <section><h2>Jobs</h2><p class="small">Did a job? Tap a coin.</p><div id="jobs"></div><div id="extras"></div><div class="pay" id="pay"></div></section>
  <section id="bills"></section>
  <section id="hist"></section>
 </main>
@@ -104,7 +105,7 @@ dialog::backdrop{background:rgba(23,38,92,.6)}
 
 <script>
 {
-const BUILD='2026-12-22-E', KEY='heathjr_v1';
+const BUILD='2026-12-23-F', KEY='heathjr_v1';
 const $=q=>document.querySelector(q);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -124,13 +125,14 @@ const starter=()=>({jobs:{
  trash:{o:3,icon:'🗑️',name:'Take out the trash',pay:100,times:1},
  wash:{o:4,icon:'🧺',name:'Put away my laundry',pay:100,times:1}},
  set:{payday:5,start:Date.now()}});
-const norm=s=>({jobs:{},bills:{},checks:{},log:{},goal:null,...(s||{}),set:{payday:5,start:Date.now(),...(s?.set||{})}});
+const norm=s=>({jobs:{},bills:{},checks:{},extras:{},log:{},goal:null,...(s||{}),set:{payday:5,start:Date.now(),...(s?.set||{})}});
 let S; try{S=JSON.parse(get(KEY,'null'))}catch{} S=norm(S||starter());
 const list=o=>Object.entries(o).map(([id,v])=>({id,...v})).sort((a,b)=>(a.o||a.at||0)-(b.o||b.at||0));
 const log=()=>list(S.log);
 const bal=()=>log().reduce((t,e)=>t+e.amt,0);
 const done=j=>Math.min(S.checks[j.id]||0,j.times);
-const earned=()=>list(S.jobs).reduce((t,j)=>t+done(j)*j.pay,0);
+const extraSum=()=>list(S.extras).reduce((t,x)=>t+x.amt,0);
+const earned=()=>list(S.jobs).reduce((t,j)=>t+done(j)*j.pay,0)+extraSum();
 const weekMax=()=>list(S.jobs).reduce((t,j)=>t+j.times*j.pay,0);
 const billSum=()=>list(S.bills).reduce((t,b)=>t+b.amt,0);
 function setPath(o,path,v){const k=path.split('/'),l=k.pop();for(const p of k)o=o[p]??={};if(v===null)delete o[l];else o[l]=v}
@@ -164,6 +166,8 @@ function render(){
   Array.from({length:j.times},(_,i)=>{const on=i<done(j);return`<button class="coin ${on?'on':''} ${popped===j.id+i?'pop':''}" data-a="tick" data-id="${esc(j.id)}" data-i="${i}" aria-pressed="${on}" aria-label="${esc(j.name)}, ${short(j.pay)}, ${i+1} of ${j.times}">${short(j.pay)}</button>`}).join('')}</div></div>`).join('')
   ||'<p style="padding:14px 0">No jobs yet. A grown-up can add some.</p>';
  popped='';
+ const xs=list(S.extras);
+ $('#extras').innerHTML=`<h3>Extras this week</h3>${xs.map(x=>`<div class="row"><div class="g">${esc(x.name)}</div><div class="m plus">+${money(x.amt)}</div><button data-a="xno" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">Remove</button></div>`).join('')}<button data-a="extra">Add an extra</button>`;
  $('#pay').innerHTML=`${p.text}<b>${money(e)} earned</b>${e?'':'<span>Finish a job to start earning.</span>'}<button class="go" data-a="payday" ${e?'':'disabled'}>Get paid</button>`;
  const bl=list(S.bills);
  $('#bills').innerHTML=bl.length?`<h2>Bills</h2><p class="small">Paid on payday, before the rest goes in your piggy bank.</p>${bl.map(x=>`<div class="row"><div class="g">${esc(x.name)}</div><div class="m">${money(x.amt)}</div></div>`).join('')}`:'';
@@ -222,11 +226,15 @@ const err=t=>{const e=$('#err');if(e)e.textContent=t};
 
 let P={};
 const CASH=[2000,1000,500,100,25,10,5,1];
+const EXTRAS=['Helped out','Washed the car','Yard work','Vacuumed','Washed dishes','Helped cook','Cleaned the garage','Helped a neighbor','Good grades','Great attitude'];
+const extraSheet=()=>padSheet({extra:true,title:'Add an extra',ask:'Tap how much it pays. It gets added to this payday.',ok:'Add it',
+ field:`<div><label for="xs">What was it for?</label><select id="xs">${EXTRAS.map(x=>`<option>${x}</option>`).join('')}<option value="">Something else…</option></select></div><div id="xo" hidden><label for="note">Type what it was</label><input id="note" maxlength="40"></div>`});
+document.addEventListener('change',e=>{if(e.target.id!=='xs')return;const o=!e.target.value;$('#xo').hidden=!o;if(o)$('#note').focus()});
 function padSheet(o){P={taps:[],...o};
  sheet(o.title,`<p>${o.ask}</p><div class="sum" id="sum">$0.00</div>
  <div class="pad">${CASH.map(c=>`<button class="${c>=100?'bill':'cn'+(c===1?' penny':'')}" data-a="cash" data-c="${c}">${short(c)}</button>`).join('')}</div>
  <button class="link" data-a="back" style="justify-self:center">Undo last tap</button>
- <div><label for="note">${o.noteLabel}</label><input id="note" maxlength="40" value="${esc(o.note||'')}" placeholder="${o.ph||''}"></div>
+ ${o.field||`<div><label for="note">${o.noteLabel}</label><input id="note" maxlength="40" value="${esc(o.note||'')}" placeholder="${o.ph||''}"></div>`}
  <p class="err" id="err" role="alert"></p><button class="go" data-a="padok">${o.ok}</button>`);padShow()}
 const padTotal=()=>P.taps.reduce((a,b)=>a+b,0);
 const padShow=()=>{$('#sum').textContent=money(padTotal())};
@@ -244,6 +252,7 @@ function plan(){ // what payday will do
 }
 function paySheet(){const p=plan();
  sheet('Payday',`<div>${list(S.jobs).filter(done).map(j=>`<div class="row"><div class="g">${esc(j.icon)} ${esc(j.name)}<small>${done(j)} × ${short(j.pay)}</small></div><div class="m plus">+${money(done(j)*j.pay)}</div></div>`).join('')}
+ ${list(S.extras).map(x=>`<div class="row"><div class="g">${esc(x.name)}<small>Extra</small></div><div class="m plus">+${money(x.amt)}</div></div>`).join('')}
  ${p.paid.map(b=>`<div class="row"><div class="g">Bill: ${esc(b.name)}</div><div class="m minus">−${money(b.amt)}</div></div>`).join('')}</div>
  ${p.wait.length?`<p>${p.wait.map(b=>esc(b.name)).join(' and ')} can wait until next payday.</p>`:''}
  <div><p style="text-align:center">${p.net<0?'Comes out of your piggy bank':'Goes in your piggy bank'}</p><div class="sum">${money(Math.abs(p.net))}</div></div>
@@ -276,7 +285,7 @@ function billSheet(id){const b=S.bills[id]||{name:'',amt:0};
  sheet(id?'Edit bill':'New bill',`<div><label for="bn">Bill</label><input id="bn" maxlength="40" value="${esc(b.name)}"></div><div><label for="ba">Costs each payday</label><input id="ba" inputmode="decimal" placeholder="$" value="${b.amt?(b.amt/100).toFixed(2):''}"></div>
  <p class="err" id="err" role="alert"></p><button class="go" data-a="billok" data-id="${esc(id)}">Save bill</button>${id?`<button class="link" data-a="billno" data-id="${esc(id)}">Remove bill</button>`:''}`)}
 const resetSheet=()=>sheet('Start over',`<p>${code?'This resets every device using your family code. ':''}You can’t undo a reset.</p>
- <div class="edit"><b>Reset the money</b><p class="small">Sets the piggy bank to $0 and clears the history and this week’s coins. Keeps the jobs, bills, goal and PIN.</p><button class="danger" data-a="resetmoney">Reset the money</button></div>
+ <div class="edit"><b>Reset the money</b><p class="small">Sets the piggy bank to $0 and clears the history and this week’s coins and extras. Keeps the jobs, bills, goal and PIN.</p><button class="danger" data-a="resetmoney">Reset the money</button></div>
  <div class="edit"><b>Reset everything</b><p class="small">Also removes the bills, goal and PIN, and brings back the four starter jobs.</p><button class="danger" data-a="resetall">Reset everything</button></div>`);
 const fixSheet=()=>sheet('Fix a mistake',`<p>Remove anything that shouldn’t be here.</p><p class="err" id="err" role="alert"></p><div>${log().reverse().map(e=>row(e,true)).join('')||'Nothing here yet.'}</div>`);
 
@@ -287,12 +296,14 @@ const A={
  in:()=>padSheet({dir:1,title:'Put money in',ask:'Tap the money you’re putting in.',noteLabel:'Where did it come from?',ph:log().length?'Birthday money':'My piggy bank',ok:'Put it in'}),
  out:()=>padSheet({dir:-1,title:'Take money out',ask:`You have ${money(bal())}. Tap the money you’re taking out.`,noteLabel:'What is it for?',ok:'Take it out'}),
  cash(d){P.taps.push(+d.c);err('');padShow()}, back(){P.taps.pop();err('');padShow()},
- padok(){const t=padTotal();if(!t)return err('Tap some money first.');if(P.dir<0&&t>bal())return err(`That’s more than you have. You have ${money(bal())}.`);
+ padok(){const t=padTotal();if(!t)return err('Tap some money first.');
+  if(P.extra){const name=$('#xs').value||$('#note').value.trim();if(!name)return err('Type what it was for.');close();return put({['extras/'+uid()]:{o:Date.now(),name,amt:t}})}
+  if(P.dir<0&&t>bal())return err(`That’s more than you have. You have ${money(bal())}.`);
   const note=$('#note').value.trim()||(P.dir>0?'Money in':'Money out'),dir=P.dir;close();put(add(dir>0?'in':'out',dir*t,note));up()},
- payday:()=>gate(paySheet),
+ payday:()=>gate(paySheet), extra:()=>gate(extraSheet), xno:d=>gate(()=>{close();put({['extras/'+d.id]:null})}),
  paid(){const p=plan();if(!p.e)return close();const ch=add('pay',p.e,'Payday'),at=Object.values(ch)[0].at;
   p.paid.forEach((b,i)=>ch['log/'+uid()]={t:'bill',amt:-b.amt,note:'Bill: '+b.name,at:at+i+1});
-  for(const id in S.checks)ch['checks/'+id]=null;close();put(ch);up()},
+  for(const id in S.checks)ch['checks/'+id]=null;for(const id in S.extras)ch['extras/'+id]=null;close();put(ch);up()},
  goal:()=>goalSheet(), goalnew:()=>goalSheet('amt',true), gkind(d){const v=$('#ga').value;goalSheet(d.k);$('#ga').value=v},
  goalok(){const item=P.kind==='item',name=item?$('#gn').value.trim():'',amt=cents($('#ga').value);if(item&&!name)return err('Type what you’re saving for.');if(!amt)return err(item?'Type how much it costs.':'Type how much you want to save.');close();put({goal:{kind:P.kind,name,amt}})},
  setbal:balSheet,
@@ -309,8 +320,8 @@ const A={
  billno(d){put({['bills/'+d.id]:null});grownSheet()},
  setok(){const pin=$('#np').value.trim();if(pin&&!/^\d{3,8}$/.test(pin))return err('Use 3 to 8 numbers for the PIN.');put({'set/payday':+$('#pd').value,'set/pin':pin||null});close()},
  reset:resetSheet,
- resetmoney(){close();put({log:null,checks:null,'set/start':Date.now()});up()},
- resetall(){const n=starter();close();put({log:null,checks:null,bills:null,goal:null,jobs:n.jobs,set:n.set});up()},
+ resetmoney(){close();put({log:null,checks:null,extras:null,'set/start':Date.now()});up()},
+ resetall(){const n=starter();close();put({log:null,checks:null,extras:null,bills:null,goal:null,jobs:n.jobs,set:n.set});up()},
  fix:fixSheet, del(d){const e=S.log[d.id];if(!e)return;if(bal()-e.amt<0)return err('Removing that would leave less than $0. Remove what was spent first.'),dlg.scrollTo(0,0);put({['log/'+d.id]:null});fixSheet()},
  sync(){const c=$('#sc').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<6)return err2('Use at least 6 letters or numbers.');
   if(c===code)return;leave();code=c;store('heathjr_code',c);pending={};savePend();connect();grownSheet()},
